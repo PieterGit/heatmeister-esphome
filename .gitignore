@@ -1,6 +1,18 @@
+# ESPHome: secrets.yaml holds your WiFi passwords and API key, and the build
+# folder can contain them in plain text. ESPHome only creates these rules
+# itself when there is no .gitignore yet, so they have to be here.
+secrets.yaml
+.esphome/
+
+# Other local secrets
+.env
+.env.*
+!.env.example
+
 # Claude Code: personal, per-machine files.
 # Keep .claude/settings.json and CLAUDE.md tracked: they enable superpowers.
 .claude/settings.local.json
+.claude/agent-memory-local/
 .claude/worktrees/
 CLAUDE.local.md
 

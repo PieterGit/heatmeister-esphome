@@ -29,10 +29,10 @@ api:
   encryption:
     key: !secret home_assistant_key
 
-# Enable OtA updates
+# Enable OtA updates, encrypted with the api encryption key above
 ota:
   platform: esphome
-  password: !secret ota_password
+  encryption:
 
 # Configure WiFi
 wifi:

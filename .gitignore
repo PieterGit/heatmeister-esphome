@@ -1,0 +1,9 @@
+# Claude Code: personal, per-machine files.
+# Keep .claude/settings.json and CLAUDE.md tracked: they enable superpowers.
+.claude/settings.local.json
+.claude/worktrees/
+CLAUDE.local.md
+
+# Superpowers working files
+.superpowers/
+.worktrees/

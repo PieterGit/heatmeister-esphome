@@ -9,6 +9,22 @@ esphome:
   project:
     name: "wildekek.heatmeister-esphome"
     version: "0.1.1"
+  on_boot:
+    priority: -100
+    then:
+      - if:
+          condition:
+            lambda: return id(standalone);
+          then:
+            - select.set:
+                id: control_strategy
+                option: "ΔT"
+            - light.turn_on:
+                id: status_led
+                brightness: 20%
+                transition_length: 0s
+          else:
+            - wifi.enable:
 
 # This should point to the public location of this yaml file.
 dashboard_import:
@@ -26,6 +42,7 @@ logger:
 
 # Enable Home Assistant API
 api:
+  reboot_timeout: 0s # A restart would set the fan control back to manual
   encryption:
     key: !secret home_assistant_key
 
@@ -36,6 +53,8 @@ ota:
 
 # Configure WiFi
 wifi:
+  enable_on_boot: false # on_boot starts WiFi, but not in stand-alone mode
+  reboot_timeout: 0s
   min_auth_mode: WPA2
   ssid: !secret wifi_ssid
   password: !secret wifi_password
@@ -44,7 +63,24 @@ wifi:
   ap:
     ssid: "${friendly_name}"
     password: !secret wifi_fallback_password
+
+  # New WiFi settings work: leave configuration mode and go online
+  on_connect:
+    - if:
+        condition:
+          script.is_running: configuration_mode
+        then:
+          - lambda: id(standalone) = false;
+          - script.execute: save_standalone
+          - lambda: App.safe_reboot();
 captive_portal:
+
+globals:
+  # Stand-alone mode: WiFi off and automatic fan control. Kept after a power cut.
+  - id: standalone
+    type: bool
+    restore_value: true
+    initial_value: "false"
 
 i2c:
   id: i2c_bus
@@ -81,6 +117,7 @@ output:
 
 light:
   - platform: monochromatic
+    id: status_led
     name: "LED"
     output: output_led
 
@@ -89,14 +126,13 @@ fan:
     output: output_fan_pwm
     id: fan_speed
     name: "Fan"
-    restore_mode: RESTORE_DEFAULT_OFF
+    restore_mode: ALWAYS_OFF
 
 select:
   - platform: template
     id: control_strategy
     name: "Control strategy"
     icon: mdi:creation
-    restore_value: True
     optimistic: true
     options:
       - manual
@@ -144,6 +180,85 @@ script:
             call.perform();
           }
 
+  # Write the mode to flash now, so that it survives a power cut right after a press
+  - id: save_standalone
+    then:
+      - lambda: |-
+          standalone->update();
+          global_preferences->sync();
+
+  - id: toggle_standalone
+    then:
+      - if:
+          condition:
+            lambda: return id(standalone);
+          then:
+            - lambda: id(standalone) = false;
+            - script.execute: save_standalone
+            - wifi.enable:
+            - light.turn_on:
+                id: status_led
+                brightness: 100%
+                transition_length: 0s
+            - delay: 200ms
+            - light.turn_off:
+                id: status_led
+                transition_length: 0s
+          else:
+            - lambda: id(standalone) = true;
+            - script.execute: save_standalone
+            - wifi.disable:
+            - select.set:
+                id: control_strategy
+                option: "ΔT"
+            - repeat:
+                count: 2
+                then:
+                  - light.turn_on:
+                      id: status_led
+                      brightness: 100%
+                      transition_length: 0s
+                  - delay: 200ms
+                  - light.turn_off:
+                      id: status_led
+                      transition_length: 0s
+                  - delay: 200ms
+            - light.turn_on:
+                id: status_led
+                brightness: 20%
+                transition_length: 0s
+
+  # Opens the hotspot to set up WiFi. Always ends with a restart.
+  - id: configuration_mode
+    then:
+      - select.set:
+          id: control_strategy
+          option: manual
+      - fan.turn_off: fan_speed
+      - wifi.disable:
+      - wifi.enable:
+      - lambda: |-
+          // ESPHome only opens the hotspot when it cannot find the WiFi network,
+          // so let it look for one that does not exist and try the hotspot every second.
+          wifi::WiFiAP no_network;
+          no_network.set_ssid("heatmeister-configuration");
+          wifi::global_wifi_component->set_sta(no_network);
+          wifi::global_wifi_component->set_ap_timeout(1000);
+      # Blink slowly for 10 minutes
+      - repeat:
+          count: 300
+          then:
+            - light.turn_on:
+                id: status_led
+                brightness: 100%
+                transition_length: 0s
+            - delay: 1s
+            - light.turn_off:
+                id: status_led
+                transition_length: 0s
+            - delay: 1s
+      - lambda: App.safe_reboot();
+
 interval:
   - interval: 5s
     then:
@@ -158,6 +273,22 @@ binary_sensor:
       mode:
         input: true
         pullup: true
+    on_click:
+      min_length: 50ms
+      max_length: 1s
+      then:
+        - if:
+            condition:
+              script.is_running: configuration_mode
+            then:
+              - lambda: App.safe_reboot();
+            else:
+              - script.execute: toggle_standalone
+    on_multi_click:
+      - timing:
+          - ON for at least 5s
+        then:
+          - script.execute: configuration_mode
 
 sensor:
   # Read out the ADC voltages for the external temp sensors
@@ -255,7 +386,7 @@ sensor:
     unit_of_measurement: "°C"
     state_class: "measurement"
     lambda: |-
-      if (isnan(id(t_in).state) || isnan(id(t_out).state)) return {};
+      if (isnan(id(t_in).state) || isnan(id(t_out).state)) return NAN;
       return id(t_in).state - id(t_out).state;
     update_interval: 5s
 

@@ -1,6 +1,6 @@
 # Stand-alone mode
 
-Status: waiting for approval. Nothing is built yet.
+Status: approved and built. Not yet tested on a real device.
 
 ## Why
 

@@ -100,7 +100,6 @@ select:
     optimistic: true
     options:
       - manual
-      - output
       - ΔT
     initial_option: manual
 
@@ -117,17 +116,7 @@ script:
           
           float desired_speed = 0.0;  // Default to off
           
-          if (strategy == "output") {
-            // The 'output' strategy looks at a Home Assistant sensor that dictates 0-100%.
-            // This can be useful with an OpenTherm boiler, coupling the fan to the amount
-            // of heat output requested from the boiler.
-            
-            float output = id(requested_heat_output).state;
-            if (!isnan(output) && output > 0.1) {
-              desired_speed = output;
-            }
-          }
-          else if (strategy == "ΔT") {
+          if (strategy == "ΔT") {
             // The 'ΔT' strategy optimizes for a high difference
             // between input and output temperature
             
@@ -292,12 +281,5 @@ sensor:
     disabled_by_default: True
     device_class: "temperature"
     unit_of_measurement: "°C"
-    state_class: "measurement"
-  - platform: homeassistant
-    entity_id: sensor.heating_controller_pid_heat_output
-    id: requested_heat_output
-    name: "Requested Heat Output"
-    internal: False
-    unit_of_measurement: "%"
     state_class: "measurement"
 

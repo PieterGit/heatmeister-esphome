@@ -9,7 +9,6 @@ I have no official affiliation whatsover with SDR Engineering, but I highly reco
 ### Why does this exist
 - Although the original firmware is great, I prefer running open source firmware in my house.
 - I like to play around with control strategies
-- I wanted to import my [OpenTherm boiler sensors](https://github.com/wildekek/esphome-opentherm-templates).
 
 ## Getting started
 1. Download the [latest release](https://github.com/wildekek/heatmeister-esphome/releases)
